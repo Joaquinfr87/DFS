@@ -1,0 +1,69 @@
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[spanish, es-tabla, es-noshorthands]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{csquotes}
+\usepackage[style=apa, backend=biber, sortcites=true]{biblatex}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{indentfirst}
+
+\geometry{margin=2.54cm}
+\onehalfspacing
+
+\setlength{\parindent}{1.27cm}
+
+\titleformat{\section}{\centering\bfseries\Large}{}{0em}{}
+\titleformat{\subsection}{\bfseries\large}{}{0em}{}
+\titleformat{\subsubsection}{\bfseries\normalsize}{}{0em}{}
+\titleformat{\paragraph}{\bfseries\normalsize}{}{0em}{}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  frame=single,
+  breaklines=true,
+  language=Python,
+  backgroundcolor=\color{gray!10},
+  commentstyle=\color{green!50!black},
+  keywordstyle=\color{blue},
+  stringstyle=\color{red!60!black},
+}
+
+\DeclareLanguageMapping{spanish}{spanish-apa}
+
+\addbibresource{referencias.bib}
+
+\title{Algoritmos de Recorrido sobre Matrices:\\
+  \large DFS, BFS y Aplicaciones sobre Grafos Implícitos}
+\author{Joaquin Alessandro Felipez Rojas \\ David Willy Cruz Huanca \\
+        Jhoan Josue Calderon La Torre \\ Nicolas Sebastian Reguirin Meneses}
+\date{}
+
+\begin{document}
+
+\include{caratula}
+
+\newpage
+\tableofcontents
+\newpage
+
+\include{sections/01-dfs}
+\include{sections/02-bfs}
+\include{sections/03-chupapis}
+
+\newpage
+\printbibliography
+
+\end{document}

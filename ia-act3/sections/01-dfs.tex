@@ -1,0 +1,446 @@
+\section{Algoritmo DFS (Depth-First Search)}
+
+El \textbf{Depth-First Search (DFS)} es un algoritmo de recorrido sistemático
+sobre estructuras de datos discretas ---ya sean \'arboles, grafos expl\'{\i}citos o
+grafos impl\'{\i}citos como mallas bidimensionales--- que prioriza la exploraci\'on en
+profundidad antes de retroceder (\textit{backtracking}). Su principio
+fundamental consiste en avanzar desde un nodo inicial hacia el primer vecino no
+visitado, luego al vecino de este, y así sucesivamente hasta alcanzar un nodo
+sin salida; en ese momento retrocede al nodo anterior que aún tenga vecinos
+pendientes y repite el proceso. Este comportamiento naturalmente recursivo
+puede modelarse con una pila explícita o, de forma más elegante, mediante
+llamadas recursivas que aprovechan la pila de ejecución del lenguaje.
+
+\subsection{Fundamento Teórico}
+
+El DFS pertenece a la familia de los algoritmos de búsqueda no informada
+(\textit{uninformed search}), también llamados de búsqueda ciega, pues no
+dispone de ninguna heurística ni conocimiento adicional sobre la meta para
+orientar la exploración (\textcite{cormen2022}). Su única guía es la topología
+de la estructura subyacente: las aristas que conectan unos nodos con otros.
+
+Formalmente, dado un grafo $G = (V, E)$ donde $V$ es el conjunto de nodos
+(vértices) y $E$ el conjunto de aristas, el DFS recorre $G$ construyendo un
+bosque de expansión (\textit{depth-first forest}). Cada nodo recibe dos marcas
+temporales durante la ejecución:
+\begin{itemize}
+\item \textbf{Tiempo de descubrimiento} $d[v]$: el instante en que el nodo
+      $v$ es visitado por primera vez.
+\item \textbf{Tiempo de finalización} $f[v]$: el instante en que el algoritmo
+      termina de procesar todos los vecinos de $v$ y retrocede.
+\end{itemize}
+Estas marcas permiten clasificar las aristas en cuatro categorías: aristas de
+árbol (\textit{tree edges}), aristas hacia atrás (\textit{back edges}), aristas
+hacia adelante (\textit{forward edges}) y aristas cruzadas (\textit{cross
+edges}). La presencia de \textit{back edges} es particularmente relevante
+porque constituye una condición necesaria y suficiente para la detección de
+ciclos en el grafo.
+
+\subsection{PROBLEMA PLANTEADO}
+
+\subsubsection{Contexto del Problema}
+
+En el ámbito del procesamiento de imágenes, los sistemas de información
+geográfica y la inteligencia artificial para juegos, surge con frecuencia la
+necesidad de operar sobre una matriz bidimensional cuyas celdas presentan
+ciertas propiedades (color, altura, tipo de terreno, presencia o ausencia de
+un obstáculo, etc.) y se desea aplicar una transformación o realizar un
+análisis sobre todas las celdas que están conectadas espacialmente y que
+comparten una característica común.
+
+Este problema, conocido genéricamente como \textbf{recorrido por conectividad}
+o \textbf{flood fill} en el contexto de gráficos por computadora, aparece en
+múltiples dominios:
+
+\begin{itemize}
+\item \textbf{Edición de imágenes}: la herramienta ``bote de pintura'' de
+      Photoshop, GIMP o MS Paint rellena una región conectada de píxeles con
+      un color uniforme. El usuario hace clic en un punto y el algoritmo
+      determina el contorno de la región que debe ser coloreada.
+\item \textbf{Juegos clásicos}: el Buscaminas (\textit{Minesweeper}) revela una
+      región completa de celdas vacías cuando el usuario hace clic en una
+      casilla sin minas adyacentes; el crecimiento de la región se detiene en
+      las celdas numeradas.
+\item \textbf{Sistemas de información geográfica}: la determinación de cuencas
+      hidrográficas, áreas de inundación o zonas de cobertura de una antena
+      requiere recorrer una malla de elevaciones o de terreno para encontrar
+      todas las celdas alcanzables desde un punto de origen.
+\item \textbf{Juegos de estrategia}: en títulos como \textit{Civilization} o
+      \textit{Age of Empires}, al hacer clic en una unidad militar, el
+      algoritmo de recorrido calcula el territorio al que puede desplazarse la
+      unidad en función de su movimiento restante y los obstáculos del terreno.
+\item \textbf{Detección de patrones}: el tres en raya, el conecta 4 y otros
+      juegos de tablero requieren verificar si existe una línea de $N$ fichas
+      consecutivas del mismo jugador en alguna de las direcciones del plano.
+\end{itemize}
+
+A pesar de la aparente diversidad de estos escenarios, todos comparten una
+estructura algorítmica común: dado un punto de inicio $(i, j)$ en una matriz
+$M$ de $R$ filas por $C$ columnas, se debe visitar recursivamente cada celda
+$(r, c)$ que cumpla una \textbf{condición de pertenencia} $\mathcal{C}$ y
+aplicar una \textbf{función de transformación} $\mathcal{T}$ a cada celda
+visitada. La conectividad entre celdas se define mediante un conjunto de
+direcciones $D$, típicamente las cuatro direcciones cardinales (arriba, abajo,
+izquierda, derecha) o las ocho direcciones que incluyen las diagonales.
+
+\subsubsection{Formalización del Problema}
+
+Sea $M$ una matriz de $R \times C$ donde cada posición $(i,j)$ contiene un
+valor $v_{ij} \in \mathbb{V}$. Se define:
+
+\begin{itemize}
+\item $\mathcal{C}: \mathbb{V} \to \{\text{verdadero}, \text{falso}\}$, un
+      predicado que determina si una celda debe ser considerada parte de la
+      región de interés.
+\item $\mathcal{T}: \mathbb{V} \to \mathbb{V}$, una función que transforma el
+      valor de cada celda visitada.
+\item $D \subset \mathbb{Z}^2$, un conjunto de vectores de dirección que
+      definen la conectividad. Para conectividad 4-direccional:
+      $D = \{(1,0), (0,1), (-1,0), (0,-1)\}$.
+\end{itemize}
+
+El problema consiste en, dado un punto de inicio $(i_0, j_0)$, encontrar el
+conjunto máximo $S \subseteq M$ tal que:
+
+\begin{enumerate}
+\item $(i_0, j_0) \in S$
+\item $\forall (r,c) \in S$, $\mathcal{C}(v_{rc})$ es verdadero.
+\item $\forall (r,c) \in S$, existe al menos una secuencia de celdas
+      $(r_0,c_0), (r_1,c_1), \ldots, (r_k,c_k) = (r,c)$ donde cada paso
+      $(r_t, c_t) \to (r_{t+1}, c_{t+1})$ corresponde a un vector
+      $(\Delta r, \Delta c) \in D$.
+\item $S$ es maximal bajo estas condiciones: no existe ninguna celda fuera de
+      $S$ que cumpla $\mathcal{C}$ y sea adyacente a algún elemento de $S$.
+\end{enumerate}
+
+Además, para cada celda $(r,c) \in S$ se debe aplicar $\mathcal{T}$,
+produciendo una matriz transformada $M'$.
+
+\subsubsection{Restricciones y Desafíos}
+
+El problema presenta varias restricciones que deben ser consideradas en su
+solución:
+
+\begin{itemize}
+\item \textbf{Límites de la matriz}: el recorrido no debe exceder los límites
+      $0 \leq r < R$ y $0 \leq c < C$, pues las celdas fuera de este rango no
+      existen.
+\item \textbf{Prevención de ciclos}: una matriz no es un árbol sino un grafo
+      con posibles ciclos (una celda puede ser alcanzada desde múltiples
+      caminos). Sin un mecanismo de detección, el algoritmo podría entrar en
+      un bucle infinito.
+\item \textbf{Eficiencia}: en matrices de gran tamaño (por ejemplo, $1024
+      \times 1024$ píxeles), el número de celdas a visitar puede superar el
+      millón. El algoritmo debe ejecutarse en tiempo $O(R \cdot C)$ para ser
+      práctico.
+\item \textbf{Desbordamiento de pila}: una implementación recursiva ingenua
+      puede agotar la pila de llamadas si la región conectada es muy extensa.
+\end{itemize}
+
+\subsection{PLANO DE SOLUCIÓN}
+
+\subsubsection{Estrategia General}
+
+La solución propuesta se basa en el algoritmo DFS adaptado al dominio de una
+matriz bidimensional con conectividad 4-direccional. La estrategia consiste en
+una función recursiva que, partiendo de la celda $(i,j)$, realiza los
+siguientes pasos en cada invocación:
+
+\begin{enumerate}
+\item \textbf{Verificación de límites}: comprueba que $(i,j)$ esté dentro de
+      los límites de la matriz. Si no es así, retorna inmediatamente.
+\item \textbf{Verificación de visita}: comprueba si la celda ya fue visitada
+      en una invocación anterior. Si ya fue visitada, retorna para evitar
+      ciclos.
+\item \textbf{Verificación de condición}: evalúa $\mathcal{C}$ sobre el valor
+      de la celda actual. Si la condición no se cumple, retorna (la celda no
+      pertenece a la región de interés).
+\item \textbf{Transformación}: aplica $\mathcal{T}$ sobre la celda actual,
+      modificando su valor según la operación deseada.
+\item \textbf{Marcado de visita}: marca la celda como visitada para evitar que
+      sea procesada nuevamente.
+\item \textbf{Expansión recursiva}: para cada dirección en $D$, invoca
+      recursivamente la función sobre la celda vecina $(i+dr, j+dc)$.
+\end{enumerate}
+
+Este flujo de control produce un recorrido en profundidad: el algoritmo avanza
+en una dirección hasta que encuentra un límite, una celda ya visitada o una
+celda que no cumple la condición; en ese momento retrocede al nivel anterior y
+prueba la siguiente dirección.
+
+\subsubsection{Implementación en TypeScript}
+
+La implementación concreta se materializa en dos clases del proyecto:
+
+\begin{itemize}
+\item \texttt{Nodo}: encapsula el valor de una celda y su estado de
+      evaluación.
+\item \texttt{Patrones}: orquesta el recorrido DFS sobre una matriz de nodos.
+\end{itemize}
+
+\noindent A continuación se presenta el código de la clase \texttt{Patrones}
+que constituye el núcleo de la solución:
+
+\begin{lstlisting}[caption={Clase Patrones que implementa DFS sobre matriz},
+                   label={lst:patrones}]
+class Nodo {
+  valor: any
+  evaluado: boolean
+
+  constructor(valor: number) {
+    this.valor = valor
+    this.evaluado = false
+  }
+
+  visitado(): void {
+    this.evaluado = true
+  }
+}
+
+class Patrones {
+  matriz: Nodo[][]
+  condicion: (nodo: Nodo) => boolean
+  dirs = [[1,0], [0,1], [-1,0], [0,-1]]
+
+  constructor(
+    matriz: Nodo[][],
+    condicion: (nodo: Nodo) => boolean
+  ) {
+    this.matriz = matriz
+    this.condicion = condicion
+  }
+
+  evaluarCelda(
+    i: number,
+    j: number,
+    modCelda: (nodo: Nodo) => Nodo
+  ) {
+    const matriz = this.matriz
+    if (i < 0 || j < 0 ||
+        i > matriz.length - 1 ||
+        j > matriz[0].length - 1) return
+    if (matriz[i][j].evaluado) return
+    if (!this.condicion(matriz[i][j])) return
+
+    matriz[i][j] = modCelda(matriz[i][j])
+    matriz[i][j].visitado()
+
+    for (const dir of this.dirs)
+      this.evaluarCelda(
+        i + dir[0],
+        j + dir[1],
+        modCelda
+      )
+  }
+}
+\end{lstlisting}
+
+\subsubsection{Análisis de la Implementación}
+
+La implementación presentada en el Listado~\ref{lst:patrones} merece un
+análisis detallado de sus componentes:
+
+\paragraph{Clase \texttt{Nodo}.}
+Cada celda de la matriz se representa mediante una instancia de \texttt{Nodo},
+que almacena:
+\begin{itemize}
+\item \texttt{valor}: el dato asociado a la celda (puede ser un número, un
+      color, un carácter o cualquier tipo que el lenguaje soporte, gracias al
+      uso de \texttt{any}).
+\item \texttt{evaluado}: un indicador booleano que permite al algoritmo saber
+      si la celda ya fue procesada, evitando así ciclos y visitas duplicadas.
+\end{itemize}
+El método \texttt{visitado()} simplemente establece \texttt{evaluado = true},
+encapsulando la lógica de marcado.
+
+\paragraph{Clase \texttt{Patrones}.}
+Es la clase principal que implementa el algoritmo DFS. Sus componentes son:
+
+\begin{itemize}
+\item \texttt{matriz}: referencia a la matriz bidimensional de nodos sobre la
+      que se realizará el recorrido. Se pasa por referencia en el constructor,
+      lo que significa que las modificaciones realizadas durante el DFS afectan
+      directamente a la matriz original.
+\item \texttt{condicion}: una función que recibe un nodo y devuelve un valor
+      booleano. Define qué celdas forman parte de la región de interés. Esta
+      flexibilidad permite parametrizar el algoritmo para diferentes
+      problemas: se puede verificar si el valor de una celda es igual a un
+      número específico, si supera un umbral, si pertenece a un conjunto de
+      valores, etc.
+\item \texttt{dirs}: un arreglo de pares $(dr, dc)$ que definen la
+      conectividad. La configuración por defecto corresponde a las cuatro
+      direcciones cardinales: abajo $(1,0)$, derecha $(0,1)$, arriba $(-1,0)$
+      e izquierda $(0,-1)$. Esta disposición puede modificarse para implementar
+      conectividad 8-direccional añadiendo las diagonales.
+\end{itemize}
+
+\paragraph{Méodo \texttt{evaluarCelda}.}
+Es el corazón del algoritmo. Recibe tres parámetros:
+\begin{itemize}
+\item \texttt{i}, \texttt{j}: coordenadas de la celda actual.
+\item \texttt{modCelda}: función de transformación $\mathcal{T}$ que se aplica
+      a cada celda que cumple la condición.
+\end{itemize}
+El flujo de ejecución sigue exactamente la estrategia descrita en la Sección
+3.2.1: verifica límites, estado de visita, condición; aplica la
+transformación; marca como visitado; y se expande recursivamente a los
+vecinos.
+
+\subsubsection{Complejidad Computacional}
+
+\paragraph{Tiempo.}
+Cada celda de la matriz es examinada como máximo una vez, ya que el algoritmo
+retorna inmediatamente si la celda ya fue visitada. Por lo tanto, la
+complejidad temporal es:
+
+\[
+T(R, C) = O(R \cdot C)
+\]
+
+donde $R$ es el número de filas y $C$ el número de columnas. Cada celda genera
+exactamente 4 llamadas recursivas (una por dirección), pero estas llamadas
+retornan inmediatamente si la celda destino está fuera de los límites o ya fue
+visitada. En el peor caso, cuando toda la matriz cumple la condición, el
+número total de invocaciones es $R \cdot C$, cada una con trabajo constante
+$O(1)$.
+
+\paragraph{Espacio.}
+La complejidad espacial está determinada por dos factores:
+\begin{itemize}
+\item \textbf{Pila de recursión}: en el peor caso, la profundidad máxima de la
+      recursión es $O(R \cdot C)$, lo que ocurre cuando la región conectada
+      tiene forma de serpiente o espiral. Esto puede provocar desbordamiento de
+      pila en matrices grandes.
+\item \textbf{Memorización adicional}: no se requiere memoria adicional más
+      allá del flag \texttt{evaluado} almacenado en cada nodo, que ya forma
+      parte de la estructura de datos de entrada.
+\end{itemize}
+
+La complejidad espacial total es, por tanto:
+
+\[
+S(R, C) = O(R \cdot C) \quad \text{(en el peor caso por la pila de recursión)}
+\]
+
+Para mitigar el riesgo de desbordamiento de pila en matrices extensas, una
+variante iterativa del algoritmo puede implementarse utilizando una pila
+explícita (\texttt{Stack}) en lugar de la recursión. La versión iterativa
+mantiene la misma complejidad temporal pero requiere gestión manual de la
+pila.
+
+\subsubsection{Aplicación: Algoritmo Tres en Raya}
+
+El segundo algoritmo, \texttt{TresEnRaya}, aborda una variante del problema de
+recorrido: en lugar de expandir una región, se debe determinar si existe una
+línea de $K$ celdas consecutivas del mismo valor en cualquier dirección. Este
+problema aparece en juegos como tres en línea, conecta 4 o buscaminas (para
+determinar el número de minas adyacentes).
+
+La implementación utiliza una estrategia de DFS en ambas direcciones de cada
+eje:
+
+\begin{lstlisting}[caption={Algoritmo TresEnRaya para detección de líneas},
+                   label={lst:tresenraya}]
+class TresEnRaya {
+  constructor(filas, columnas, condicion) {
+    this.condicion = condicion;
+    this.matriz = this.crearMatriz(filas, columnas);
+    this.evaluado = null;
+  }
+
+  crearEvaluarEnSentido(n, m) {
+    const self = this;
+    return function evaluar(i, j) {
+      const mat = self.matriz;
+      if (i < 0 || j < 0 ||
+          i > mat.length - 1 ||
+          j > mat[0].length - 1)
+        return 0;
+      if (mat[i][j] !== self.evaluado) return 0;
+      return 1 + evaluar(i + n, j + m);
+    };
+  }
+
+  evaluarEnDireccion(i, j, n, m) {
+    const sentido = this.crearEvaluarEnSentido(n, m);
+    const contrario = this.crearEvaluarEnSentido(-n, -m);
+    return sentido(i, j) + contrario(i, j) - 1;
+  }
+}
+\end{lstlisting}
+
+Este algoritmo ilustra una aplicación diferente del mismo principio DFS:
+recorrer una dirección hasta que la condición deje de cumplirse, contando la
+longitud de la secuencia. Al combinar ambas direcciones de un eje, se obtiene
+la longitud total de la línea que pasa por la celda $(i,j)$.
+
+\subsubsection{Verificación y Validación}
+
+Para verificar el correcto funcionamiento del algoritmo, se desarrollaron
+múltiples demostraciones interactivas utilizando React y Tailwind CSS, cada
+una ilustrando un caso de uso distinto:
+
+\begin{itemize}
+\item \textbf{Flood Fill}: una matriz $8\times 8$ con valores aleatorios. El usuario
+      selecciona un color destino y hace clic en una celda; el DFS rellena
+      toda la región conectada de celdas que comparten el mismo valor original.
+      Esta demo replica la funcionalidad del bote de pintura de los editores
+      de imágenes.
+
+\item \textbf{Buscaminas}: una implementación completa del juego clásico sobre
+      un tablero $9\times 9$ con 10 minas. Cuando el usuario hace clic en una celda
+      vacía (sin minas adyacentes), el algoritmo Patrones se encarga de
+      revelar toda la región de celdas vacías conectadas y sus bordes
+      numerados, exactamente como en el juego original.
+
+\item \textbf{Tres en Raya $N\times M$}: un tres en raya con tablero de tamaño
+      configurable (de $2\times 2$ hasta $8\times 8$) y condición de victoria ajustable. El
+      algoritmo \texttt{TresEnRaya} determina si la jugada actual completa una
+      línea de $K$ fichas en alguna de las cuatro direcciones.
+
+\item \textbf{Componentes Conexos}: una matriz booleana donde cada celda
+      activa es una ``isla''. El algoritmo Patrones identifica y colorea cada
+      componente conexo con un color distinto.
+
+\item \textbf{Trazado DFS (orden de visita)}: una visualización paso a paso
+      que muestra el orden en que el DFS visita cada celda, con numeración
+      visible. Permite comprender intuitivamente cómo el algoritmo avanza en
+      profundidad antes de retroceder.
+
+\item \textbf{4 en Raya}: una implementación de Conecta 4 con tablero $6\times 7$
+      donde las fichas caen a la fila más baja disponible. Utiliza el
+      algoritmo \texttt{TresEnRaya} para detectar la victoria.
+\end{itemize}
+
+Cada demostración incluye controles interactivos que permiten al usuario
+experimentar con el algoritmo en tiempo real, observando cómo el parámetro de
+condición afecta al comportamiento del recorrido.
+
+\subsubsection{Limitaciones y Trabajo Futuro}
+
+La implementación actual presenta las siguientes limitaciones:
+
+\begin{itemize}
+\item \textbf{Conectividad 4-direccional}: el algoritmo solo explora las
+      cuatro direcciones cardinales. Para algunas aplicaciones (como el
+      Buscaminas, donde las minas adyacentes se cuentan en 8 direcciones),
+      sería necesaria una expansión del conjunto $D$.
+\item \textbf{Recursión profunda}: la implementación recursiva puede provocar
+      desbordamiento de pila en matrices de gran tamaño. Una versión iterativa
+      con pila explícita mitigaría este problema.
+\item \textbf{Único hilo de ejecución}: el algoritmo es secuencial. Para
+      matrices extremadamente grandes, podría beneficiarse de una
+      paralelización mediante división del espacio de búsqueda.
+\end{itemize}
+
+Como líneas de trabajo futuro, se plantea:
+\begin{enumerate}
+\item Implementar una versión iterativa del algoritmo con pila explícita.
+\item Extender la conectividad a 8 direcciones mediante parámetro
+      configurable.
+\item Desarrollar una variante BFS (Breadth-First Search) que priorice la
+      exploración en amplitud, útil para caminos mínimos y análisis de
+      distancia.
+\item Integrar poda por umbral de profundidad para limitar el alcance del
+      recorrido en aplicaciones de juegos.
+\end{enumerate}
